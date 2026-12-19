@@ -68,6 +68,7 @@ pub unsafe fn verify_mu_avx512(
     let mut bufs = [[0u8; SHAKE128_RATE * 5]; 8];
     let mut st = [_mm512_setzero_si512(); 25];
     let mut extra = [[0u8; SHAKE128_RATE]; 8];
+    let mut a_polys = [[0i32; N]; 8];
 
     for half in 0..2usize {
         let r0 = (half * 2) as u8;
@@ -76,21 +77,28 @@ pub unsafe fn verify_mu_avx512(
         let cols = [0, 1, 2, 3, 0, 1, 2, 3];
         shake128_8x_expand_a_5blocks(rhos, cols, rows, &mut bufs, &mut st);
 
+        let mut counts = [0usize; 8];
+        for lane in 0..8 {
+            counts[lane] = rej_uniform(&mut a_polys[lane], &bufs[lane]);
+        }
+        while counts.iter().any(|&c| c < N) {
+            shake128_8x_squeeze_block(&mut st, &mut extra);
+            for lane in 0..8 {
+                if counts[lane] < N {
+                    counts[lane] += rej_uniform(&mut a_polys[lane][counts[lane]..], &extra[lane]);
+                }
+            }
+        }
+
         for local_r in 0..2usize {
             let row = half * 2 + local_r;
             let mut acc = [0i32; N];
-            let mut a_ij = [0i32; N];
             for col in 0..L {
                 let lane = local_r * 4 + col;
-                let mut ctr = rej_uniform(&mut a_ij, &bufs[lane]);
-                while ctr < N {
-                    shake128_8x_squeeze_block(&mut st, &mut extra);
-                    ctr += rej_uniform(&mut a_ij[ctr..], &extra[lane]);
-                }
                 if col == 0 {
-                    pointwise_montgomery_avx512(&mut acc, &a_ij, &z[0]);
+                    pointwise_montgomery_avx512(&mut acc, &a_polys[lane], &z[0]);
                 } else {
-                    pointwise_acc_montgomery_avx512(&mut acc, &a_ij, &z[col]);
+                    pointwise_acc_montgomery_avx512(&mut acc, &a_polys[lane], &z[col]);
                 }
             }
 
@@ -264,26 +272,35 @@ pub unsafe fn verify_batch_8x_avx512(items: &[VerifyItem<'_>; 8]) -> [bool; 8] {
     let mut st = [_mm512_setzero_si512(); 25];
     let mut extra = [[0u8; SHAKE128_RATE]; 8];
     let mut accs = [[0i32; N]; 8];
-    let mut a_ij = [0i32; N];
+    let mut a_polys = [[0i32; N]; 8];
     let mut t1 = [0i32; N];
     let mut w1 = [0i32; N];
 
     for row in 0..K {
         for col in 0..L {
             shake128_8x_expand_a_5blocks(rhos, [col as u8; 8], [row as u8; 8], &mut bufs, &mut st);
+            let mut counts = [N; 8];
+            for lane in 0..8 {
+                if valid[lane] {
+                    counts[lane] = rej_uniform(&mut a_polys[lane], &bufs[lane]);
+                }
+            }
+            while counts.iter().any(|&c| c < N) {
+                shake128_8x_squeeze_block(&mut st, &mut extra);
+                for lane in 0..8 {
+                    if counts[lane] < N {
+                        counts[lane] += rej_uniform(&mut a_polys[lane][counts[lane]..], &extra[lane]);
+                    }
+                }
+            }
             for lane in 0..8 {
                 if !valid[lane] {
                     continue;
                 }
-                let mut ctr = rej_uniform(&mut a_ij, &bufs[lane]);
-                while ctr < N {
-                    shake128_8x_squeeze_block(&mut st, &mut extra);
-                    ctr += rej_uniform(&mut a_ij[ctr..], &extra[lane]);
-                }
                 if col == 0 {
-                    pointwise_montgomery_avx512(&mut accs[lane], &a_ij, &zs[lane][0]);
+                    pointwise_montgomery_avx512(&mut accs[lane], &a_polys[lane], &zs[lane][0]);
                 } else {
-                    pointwise_acc_montgomery_avx512(&mut accs[lane], &a_ij, &zs[lane][col]);
+                    pointwise_acc_montgomery_avx512(&mut accs[lane], &a_polys[lane], &zs[lane][col]);
                 }
             }
         }

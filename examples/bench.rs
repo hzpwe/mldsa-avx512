@@ -15,6 +15,11 @@ struct TestCase {
     sig: [u8; SIG_BYTES],
 }
 
+struct PreDecodedMlDsa {
+    vk: VerifyingKey<MlDsa44>,
+    sig: Signature<MlDsa44>,
+}
+
 fn bench_fn<F: FnMut() -> usize>(mut f: F, min_time: Duration, min_iters: usize) -> (f64, usize) {
     // Warmup
     for _ in 0..3 {
@@ -58,7 +63,22 @@ fn main() {
         })
         .collect();
 
-    // Sanity check all 4096 signatures pass on all 3 implementations
+    // Pre-decode ml-dsa VerifyingKey + Signature for apples-to-apples cached-key comparison
+    let predecoded: Vec<PreDecodedMlDsa> = cases
+        .par_iter()
+        .map(|c| {
+            let vk = VerifyingKey::<MlDsa44>::decode(
+                &EncodedVerifyingKey::<MlDsa44>::try_from(c.pk.as_slice()).unwrap(),
+            );
+            let sig = Signature::<MlDsa44>::decode(
+                &EncodedSignature::<MlDsa44>::try_from(c.sig.as_slice()).unwrap(),
+            )
+            .unwrap();
+            PreDecodedMlDsa { vk, sig }
+        })
+        .collect();
+
+    // Sanity check all 4096 signatures pass on mldsa-avx512
     let all_items: Vec<VerifyItem<'_>> = cases
         .iter()
         .map(|c| VerifyItem {
@@ -76,16 +96,17 @@ fn main() {
     let min_time = Duration::from_millis(400);
 
     println!(
-        "{:<34} | {:>9} | {:>10} | {:>10} | {:>10}",
-        "Engine / Batch Size", "us/sig", "TPS (sig/s)", "vs fips204", "vs ml-dsa"
+        "{:<38} | {:>9} | {:>10} | {:>10} | {:>11} | {:>11}",
+        "Engine / Batch Size", "us/sig", "TPS (sig/s)", "vs fips204", "vs ml-dsa", "vs predec"
     );
-    println!("{}", "-".repeat(86));
+    println!("{}", "-".repeat(104));
 
     for &bs in &batch_sizes {
         let slice = &cases[..bs];
+        let pre_slice = &predecoded[..bs];
         let items = &all_items[..bs];
 
-        // 1. fips204 1-core
+        // 1. fips204 1-core (raw wire bytes)
         let (fips_1c, _) = bench_fn(
             || {
                 let mut ok = 0usize;
@@ -102,7 +123,7 @@ fn main() {
             3,
         );
 
-        // 2. ml-dsa 1-core (raw bytes)
+        // 2. ml-dsa 1-core (raw wire bytes)
         let (mldsa_1c, _) = bench_fn(
             || {
                 let mut ok = 0usize;
@@ -125,7 +146,23 @@ fn main() {
             3,
         );
 
-        // 3. mldsa-avx512 scalar 1-core
+        // 3. ml-dsa 1-core (pre-decoded VerifyingKey + Signature)
+        let (mldsa_pre_1c, _) = bench_fn(
+            || {
+                let mut ok = 0usize;
+                for (c, p) in slice.iter().zip(pre_slice.iter()) {
+                    if p.vk.verify_with_context(&c.msg, &[], &p.sig) {
+                        ok += 1;
+                    }
+                }
+                assert_eq!(ok, bs);
+                bs
+            },
+            min_time,
+            3,
+        );
+
+        // 4. mldsa-avx512 scalar 1-core (raw wire bytes)
         let (scalar_1c, _) = bench_fn(
             || {
                 let mut ok = 0usize;
@@ -141,7 +178,7 @@ fn main() {
             3,
         );
 
-        // 4. mldsa-avx512 single-sig AVX-512 1-core
+        // 5. mldsa-avx512 single-sig AVX-512 1-core (raw wire bytes)
         let (avx_single_1c, _) = bench_fn(
             || {
                 let mut ok = 0usize;
@@ -157,18 +194,19 @@ fn main() {
             3,
         );
 
-        // 5. mldsa-avx512 8-way batch AVX-512 1-core
+        // 6. mldsa-avx512 8-way batch AVX-512 1-core (raw wire bytes)
         let (avx_batch_1c, _) = bench_fn(
             || {
                 let r = verify_batch(items);
                 assert_eq!(r.len(), bs);
+                assert!(r.iter().all(|&x| x));
                 bs
             },
             min_time,
             3,
         );
 
-        // 6. fips204 8-core Rayon
+        // 7. fips204 8-core Rayon (raw wire bytes)
         let (fips_8c, _) = bench_fn(
             || {
                 let ok: usize = slice
@@ -185,7 +223,7 @@ fn main() {
             3,
         );
 
-        // 7. ml-dsa 8-core Rayon
+        // 8. ml-dsa 8-core Rayon (raw wire bytes)
         let (mldsa_8c, _) = bench_fn(
             || {
                 let ok: usize = slice
@@ -208,38 +246,57 @@ fn main() {
             3,
         );
 
-        // 8. mldsa-avx512 8-core Rayon + 8-way AVX-512 batch
-        let (avx_batch_8c, _) = bench_fn(
+        // 9. ml-dsa 8-core Rayon (pre-decoded VerifyingKey + Signature)
+        let (mldsa_pre_8c, _) = bench_fn(
             || {
-                let r = verify_batch_par(items);
-                assert_eq!(r.len(), bs);
+                let ok: usize = slice
+                    .par_iter()
+                    .zip(pre_slice.par_iter())
+                    .filter(|(c, p)| p.vk.verify_with_context(&c.msg, &[], &p.sig))
+                    .count();
+                assert_eq!(ok, bs);
                 bs
             },
             min_time,
             3,
         );
 
-        let print_row = |label: &str, us: f64, base_fips: f64, base_mldsa: f64| {
+        // 10. mldsa-avx512 8-core Rayon + 8-way AVX-512 batch (raw wire bytes)
+        let (avx_batch_8c, _) = bench_fn(
+            || {
+                let r = verify_batch_par(items);
+                assert_eq!(r.len(), bs);
+                assert!(r.iter().all(|&x| x));
+                bs
+            },
+            min_time,
+            3,
+        );
+
+        let print_row = |label: &str, us: f64, base_fips: f64, base_mldsa: f64, base_pre: f64| {
             let tps = 1_000_000.0 / us;
             println!(
-                "{:<34} | {:>7.2}us | {:>10.0} | {:>9.2}x | {:>9.2}x",
+                "{:<38} | {:>7.2}us | {:>10.0} | {:>9.2}x | {:>10.2}x | {:>10.2}x",
                 label,
                 us,
                 tps,
                 base_fips / us,
-                base_mldsa / us
+                base_mldsa / us,
+                base_pre / us
             );
         };
 
         println!("--- Batch size = {} ---", bs);
-        print_row("fips204 0.5.1 (1-core)", fips_1c, fips_1c, mldsa_1c);
-        print_row("ml-dsa 0.1.3 (1-core)", mldsa_1c, fips_1c, mldsa_1c);
-        print_row("mldsa-avx512 scalar (1-core)", scalar_1c, fips_1c, mldsa_1c);
-        print_row("mldsa-avx512 single (1-core)", avx_single_1c, fips_1c, mldsa_1c);
-        print_row("mldsa-avx512 8x-batch (1-core)", avx_batch_1c, fips_1c, mldsa_1c);
-        print_row("fips204 0.5.1 (8-core Rayon)", fips_8c, fips_8c, mldsa_8c);
-        print_row("ml-dsa 0.1.3 (8-core Rayon)", mldsa_8c, fips_8c, mldsa_8c);
-        print_row("mldsa-avx512 8x-batch (8-core)", avx_batch_8c, fips_8c, mldsa_8c);
+        print_row("fips204 0.5.1 raw (1-core)", fips_1c, fips_1c, mldsa_1c, mldsa_pre_1c);
+        print_row("ml-dsa 0.1.3 raw (1-core)", mldsa_1c, fips_1c, mldsa_1c, mldsa_pre_1c);
+        print_row("ml-dsa 0.1.3 pre-decoded (1-core)", mldsa_pre_1c, fips_1c, mldsa_1c, mldsa_pre_1c);
+        print_row("mldsa-avx512 scalar raw (1-core)", scalar_1c, fips_1c, mldsa_1c, mldsa_pre_1c);
+        print_row("mldsa-avx512 single raw (1-core)", avx_single_1c, fips_1c, mldsa_1c, mldsa_pre_1c);
+        print_row("mldsa-avx512 8x-batch raw (1-core)", avx_batch_1c, fips_1c, mldsa_1c, mldsa_pre_1c);
+        print_row("fips204 0.5.1 raw (8-core Rayon)", fips_8c, fips_8c, mldsa_8c, mldsa_pre_8c);
+        print_row("ml-dsa 0.1.3 raw (8-core Rayon)", mldsa_8c, fips_8c, mldsa_8c, mldsa_pre_8c);
+        print_row("ml-dsa 0.1.3 pre-decoded (8-core)", mldsa_pre_8c, fips_8c, mldsa_8c, mldsa_pre_8c);
+        print_row("mldsa-avx512 8x-batch raw (8-core)", avx_batch_8c, fips_8c, mldsa_8c, mldsa_pre_8c);
         println!();
     }
 }
