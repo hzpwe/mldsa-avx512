@@ -1,0 +1,28 @@
+[package]
+name = "mldsa-avx512"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "8-way AVX-512 batch ML-DSA-44 (FIPS 204) signature verifier for Solana Edgenet"
+repository = "https://github.com/hzpwe/mldsa-avx512"
+
+[features]
+default = ["rayon"]
+rayon = ["dep:rayon"]
+
+[dependencies]
+rayon = { version = "1.10", optional = true }
+
+[dev-dependencies]
+fips204 = "0.5.1"
+ml-dsa = "0.1.3"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+hex = "0.4"
+rand = "0.8"
+rand_chacha = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
