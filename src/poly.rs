@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)] // index loops kept deliberately in SIMD/NTT hot paths for codegen
 //! Polynomial packing, unpacking, hint decoding, UseHint, and norm checks.
 
 use crate::params::{D, GAMMA1, GAMMA2, K, L, N, OMEGA, POLYT1_PACKED_BYTES, POLYW1_PACKED_BYTES, POLYZ_PACKED_BYTES, Q};

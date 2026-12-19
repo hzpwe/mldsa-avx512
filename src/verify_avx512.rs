@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)] // index loops kept deliberately in SIMD/NTT hot paths for codegen
 //! Single-signature and 8-way batch AVX-512 ML-DSA-44 verification engines.
 
 #[cfg(target_arch = "x86_64")]
@@ -28,6 +29,11 @@ use crate::VerifyItem;
 /// Single-signature ML-DSA-44 verification with AVX-512:
 /// - 8-way AVX-512 SHAKE128 for ExpandA (2 calls cover all 16 matrix polynomials A[0..4][0..4])
 /// - 16-lane AVX-512 NTT, INTT, pointwise multiply-accumulate, UseHint, and norm check.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn verify_mu_avx512(
@@ -130,6 +136,11 @@ pub unsafe fn verify_mu_avx512(
     c_tilde_prime == *c_tilde
 }
 
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn verify_single_avx512(
@@ -144,6 +155,11 @@ pub unsafe fn verify_single_avx512(
     verify_mu_avx512(pk, &mu, sig)
 }
 
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn verify_internal_avx512(
@@ -158,6 +174,11 @@ pub unsafe fn verify_internal_avx512(
 /// 8-way lockstep AVX-512 batch verifier for 8 ML-DSA-44 external Pure signatures.
 /// Runs 8-way AVX-512 Keccak across tr, mu, SampleInBall, ExpandA (all 16 entries), and c_tilde',
 /// plus 16-lane AVX-512 NTT/INTT/pointwise/UseHint/chknorm.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn verify_batch_8x_avx512(items: &[VerifyItem<'_>; 8]) -> [bool; 8] {

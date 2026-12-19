@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)] // index loops kept deliberately in SIMD/NTT hot paths for codegen
 //! 16-lane AVX-512 Montgomery NTT, INTT, pointwise ops, UseHint, and norm check.
 //! Entire 256-coefficient polynomial lives in 16 ZMM registers (zero stack spills).
 
@@ -57,6 +58,11 @@ const IDX_L7_HI: [i32; 16] = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27,
 const IDX_L7_U0: [i32; 16] = [0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23];
 const IDX_L7_U1: [i32; 16] = [8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31];
 
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn ntt_avx512(a: &mut [i32; N]) {
@@ -186,6 +192,11 @@ pub unsafe fn ntt_avx512(a: &mut [i32; N]) {
     }
 }
 
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn invntt_tomont_avx512(a: &mut [i32; N]) {
@@ -321,6 +332,11 @@ pub unsafe fn invntt_tomont_avx512(a: &mut [i32; N]) {
     }
 }
 
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn pointwise_montgomery_avx512(c: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
@@ -334,6 +350,11 @@ pub unsafe fn pointwise_montgomery_avx512(c: &mut [i32; N], a: &[i32; N], b: &[i
     }
 }
 
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn pointwise_acc_montgomery_avx512(acc: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
@@ -350,6 +371,11 @@ pub unsafe fn pointwise_acc_montgomery_avx512(acc: &mut [i32; N], a: &[i32; N], 
 }
 
 /// acc = reduce32(acc - mont_mul(c, t1)) in 16-lane AVX-512.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn sub_pointwise_reduce32_avx512(acc: &mut [i32; N], c: &[i32; N], t1: &[i32; N]) {
@@ -369,6 +395,11 @@ pub unsafe fn sub_pointwise_reduce32_avx512(acc: &mut [i32; N], c: &[i32; N], t1
 }
 
 /// 16-lane AVX-512 infinity-norm check: returns true iff all |a[i]| < bound.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn poly_chknorm_avx512(a: &[i32; N], bound: i32) -> bool {
@@ -383,6 +414,11 @@ pub unsafe fn poly_chknorm_avx512(a: &[i32; N], bound: i32) -> bool {
 }
 
 /// 16-lane AVX-512 reduce32 + caddq + Decompose + UseHint for GAMMA2 = (Q - 1) / 88.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn use_hint_poly_avx512(w1: &mut [i32; N], acc: &[i32; N], h: &[u8; N]) {

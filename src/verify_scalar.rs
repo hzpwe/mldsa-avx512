@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)] // index loops kept deliberately in SIMD/NTT hot paths for codegen
 //! Scalar FIPS 204 ML-DSA-44 verification reference implementation.
 
 use crate::keccak_scalar::{Shake128Scalar, Shake256Scalar, SHAKE128_RATE, SHAKE256_RATE};

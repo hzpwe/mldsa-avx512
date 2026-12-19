@@ -90,9 +90,7 @@ pub fn verify_batch_into(items: &[VerifyItem<'_>], out: &mut [bool]) {
             out[i] = unsafe { verify_avx512::verify_single_avx512(it.pk, it.msg, it.ctx, it.sig) };
         } else if rem > 1 {
             let mut padded = [items[i]; 8];
-            for k in 0..rem {
-                padded[k] = items[i + k];
-            }
+            padded[..rem].copy_from_slice(&items[i..i + rem]);
             let res = unsafe { verify_avx512::verify_batch_8x_avx512(&padded) };
             out[i..i + rem].copy_from_slice(&res[..rem]);
         }

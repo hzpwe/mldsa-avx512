@@ -252,3 +252,9 @@ impl<const RATE: usize> ShakeScalar<RATE> {
 
 pub type Shake128Scalar = ShakeScalar<SHAKE128_RATE>;
 pub type Shake256Scalar = ShakeScalar<SHAKE256_RATE>;
+
+impl<const RATE: usize> Default for ShakeScalar<RATE> {
+    fn default() -> Self {
+        Self::new()
+    }
+}

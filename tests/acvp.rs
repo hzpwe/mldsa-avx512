@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)]
 use mldsa_avx512::verify_scalar::{verify_internal_scalar, verify_mu_scalar, verify_scalar};
 use mldsa_avx512::{
     has_avx512, verify, verify_batch, verify_batch_par, verify_internal, verify_mu, VerifyItem,

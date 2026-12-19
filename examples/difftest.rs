@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)]
 use fips204::ml_dsa_44;
 use fips204::traits::{SerDes, Signer, Verifier};
 use ml_dsa::{EncodedSignature, EncodedVerifyingKey, MlDsa44, Signature, VerifyingKey};
@@ -32,7 +33,7 @@ fn main() {
         .nth(1)
         .and_then(|s| s.parse().ok())
         .unwrap_or(1_000_000);
-    assert!(total_cases % 8 == 0, "total_cases must be a multiple of 8");
+    assert!(total_cases.is_multiple_of(8), "total_cases must be a multiple of 8");
 
     let start_all = Instant::now();
     println!("=== mldsa-avx512 Differential Fuzzer vs fips204 0.5.1 & ml-dsa 0.1.3 ===");

@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)]
 use fips204::ml_dsa_44;
 use fips204::traits::{SerDes, Signer, Verifier};
 use ml_dsa::{EncodedSignature, EncodedVerifyingKey, MlDsa44, Signature, VerifyingKey};

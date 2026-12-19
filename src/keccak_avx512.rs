@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)] // index loops kept deliberately in SIMD/NTT hot paths for codegen
 //! 8-way AVX-512 Keccak-f[1600], SHAKE128x8, and SHAKE256x8 using vpternlogq & vprolq.
 
 #[cfg(target_arch = "x86_64")]
@@ -19,6 +20,11 @@ unsafe fn chi(a: __m512i, b: __m512i, c: __m512i) -> __m512i {
 }
 
 /// 8-way parallel Keccak-f[1600] over 25 __m512i lanes (8 independent 1600-bit states).
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn keccak_f1600_8x(st: &mut [__m512i; 25]) {
@@ -205,6 +211,11 @@ unsafe fn store_u64_8x(v: __m512i, ptrs: &[*mut u8; 8], off: usize) {
 }
 
 /// 8-way lockstep SHAKE256 for 8 fixed-length inputs of length `len`, producing `OUT` bytes each (OUT <= 136).
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn shake256_8x_fixed<const OUT: usize>(
@@ -269,6 +280,11 @@ pub unsafe fn shake256_8x_fixed<const OUT: usize>(
 }
 
 /// 8-way lockstep SHAKE256 of `mu[lane] || w1_packed[lane]` (64 + 768 = 832 bytes) -> 32-byte c_tilde'.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn shake256_8x_c_tilde(
@@ -325,6 +341,11 @@ pub unsafe fn shake256_8x_c_tilde(
 
 /// 8-way SHAKE256 for mu = SHAKE256(tr || 0x00 || len(ctx) || ctx || msg, 64),
 /// supporting arbitrary (including differing) message and context lengths across the 8 lanes.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn shake256_8x_mu_external(
@@ -420,6 +441,11 @@ pub unsafe fn shake256_8x_mu_external(
 
 /// 8-way SHAKE128 for ExpandA: absorbs 8 34-byte seeds (rho[lane] || [col[lane], row[lane]]),
 /// squeezes 5 blocks (840 bytes) per lane into `out`, and leaves state in `st_out` for rare 6th block.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn shake128_8x_expand_a_5blocks(
@@ -467,6 +493,11 @@ pub unsafe fn shake128_8x_expand_a_5blocks(
 }
 
 /// Squeeze one additional SHAKE128 block from an 8-way state.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn shake128_8x_squeeze_block(
@@ -484,6 +515,11 @@ pub unsafe fn shake128_8x_squeeze_block(
 }
 
 /// 8-way SampleInBall using 8-way AVX-512 SHAKE256.
+///
+/// # Safety
+///
+/// The caller must ensure the CPU supports AVX-512F (and AVX-512BW where used) and that
+/// all slice/pointer arguments are valid for the lengths this function reads and writes.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512f")]
 pub unsafe fn sample_in_ball_8x(

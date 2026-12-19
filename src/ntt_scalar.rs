@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)] // index loops kept deliberately in SIMD/NTT hot paths for codegen
 //! Scalar Montgomery arithmetic and NTT / INTT for FIPS 204 ML-DSA-44.
 
 use crate::params::{INVNTT_F, N, Q, QINV, ZETAS};
@@ -30,7 +31,7 @@ pub fn ntt_scalar(a: &mut [i32; N]) {
             for j in start..(start + len) {
                 let t = montgomery_reduce(zeta * (a[j + len] as i64));
                 a[j + len] = a[j] - t;
-                a[j] = a[j] + t;
+                a[j] += t;
             }
             start += 2 * len;
         }

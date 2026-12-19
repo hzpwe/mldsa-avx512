@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)]
 use mldsa_avx512::keccak_scalar::keccak_f1600_scalar;
 use mldsa_avx512::ntt_scalar::{
     caddq, invntt_tomont_scalar, ntt_scalar, pointwise_montgomery_scalar, reduce32,
