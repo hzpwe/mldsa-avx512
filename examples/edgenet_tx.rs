@@ -67,7 +67,9 @@ fn b58(bytes: &[u8]) -> String {
 
 /// Splits the tail of a v2 wire transaction into typed signatures, walking back from the end.
 /// Returns (message, entries) where each entry is (bump, pk, sig) for ML-DSA-44 signers.
-fn split(wire: &[u8], signers: usize) -> Option<(&[u8], Vec<(u8, &[u8], &[u8])>)> {
+type Split<'a> = (&'a [u8], Vec<(u8, &'a [u8], &'a [u8])>);
+
+fn split(wire: &[u8], signers: usize) -> Option<Split<'_>> {
     // Try every ML-DSA/Ed25519 mix whose tail parses and whose message starts with 0x82.
     for mask in 0u32..(1 << signers) {
         let tail: usize = (0..signers).map(|i| if mask >> i & 1 == 1 { ED25519_ENTRY } else { ML_DSA_ENTRY }).sum();
