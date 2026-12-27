@@ -14,6 +14,27 @@
 
 ---
 
+## Real Solana Edgenet Transaction
+
+`examples/edgenet_tx.rs` verifies both ML-DSA-44 signatures of a live edgenet v2 transaction ([SIMD-0759](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0759-typed-transaction-signers.md) typed signers): [`13b2fd9f…27b2`](https://explorer.solana.com/tx/13b2fd9f78212d221b210b222394391972ee02296596b0b8412fdaa811ec27b2?cluster=edgenet), a maker/taker token swap through the [quantum-escrow](https://github.com/ASCorreia/quantum-escrow) Anchor program. The base64 wire bytes are in `test_vectors/edgenet/`.
+
+It parses the typed signatures, derives each signer address from its public key (`["typed-signer", 0x01, sha256(pk), bump]`), checks the address is in the message, and verifies with that address as the FIPS 204 context string, both single and 8-way batch:
+
+```text
+tx: 8036 bytes, message 568 bytes, 2 signer(s), 2 ML-DSA-44
+signer 0: FxrAyyH6scMA7RzfBwKP2WPkmKM4y1cCJd91aMtnxQrb  address in message: true  signature: VALID
+signer 1: HpPhbCshBTGZsaZLpizUJTWif6Dv1CxQHw2SqpzK6Nfe  address in message: true  signature: VALID
+8-way AVX-512 batch: [true, true]
+tampered message rejected: true
+PASS
+```
+
+```bash
+RUSTFLAGS="-C target-cpu=native" cargo run --release --example edgenet_tx
+```
+
+---
+
 ## Architecture
 
 ### 1. 8-Way AVX-512 `Keccak-f[1600]` (`src/keccak_avx512.rs`)
